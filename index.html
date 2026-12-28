@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NFL Week Dashboard</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --page: #f4f4f2; --card: #ffffff; --line: #e2e2de;
+  --text: #191919; --muted: #5f5f5f; --accent: #1b64be;
+  --warn-bg: #fff1cc; --warn-text: #5c4100;
+  --good-bg: #dcf3df; --good-text: #14561e; --bad-bg: #fbe3e3; --bad-text: #96201f; --chip: #eeeeea;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #111111; --card: #1c1c1c; --line: #333333;
+    --text: #efefef; --muted: #a8a8a8; --accent: #84b9f3;
+    --warn-bg: #40300a; --warn-text: #ffd979;
+    --good-bg: #17391d; --good-text: #9be0a6; --bad-bg: #452020; --bad-text: #ffb3b3; --chip: #2b2b2b;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--text); font: 15px/1.45 system-ui, "Segoe UI", sans-serif; }
+.wrap { max-width: 1320px; margin: 0 auto; padding: 0 16px 48px; }
+html { scroll-padding-top: calc(var(--header-height, 64px) + 12px); }
+header { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; position: sticky; top: 0; z-index: 1; margin: 0 -16px; padding: 12px 16px; background: var(--page); border-bottom: 1px solid var(--line); }
+h1 { font-size: 24px; margin: 0; flex: 1 1 240px; }
+.tabs { display: flex; gap: 4px; margin: 24px 0 14px; border-bottom: 1px solid var(--line); overflow-x: auto; }
+.tab { flex: none; display: flex; flex-direction: column; align-items: flex-start; background: none; border: 0; border-bottom: 3px solid transparent; border-radius: 0; padding: 8px 16px; }
+.tab:hover { background: var(--chip); }
+.tab:focus-visible { outline-offset: -2px; }
+.tab[aria-selected="true"] { border-bottom-color: var(--accent); }
+.tab[aria-selected="true"] strong { color: var(--accent); }
+button, select { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 7px 12px; cursor: pointer; }
+button:disabled { opacity: .4; cursor: default; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.controls { display: flex; gap: 6px; min-width: 0; max-width: 100%; }
+.controls select { flex: 0 1 auto; min-width: 0; }
+.controls button { flex: none; }
+.muted { color: var(--muted); }
+.small { font-size: 13px; }
+#status { margin: 10px 0 0; }
+.error { background: var(--bad-bg); color: var(--bad-text); padding: 10px 12px; border-radius: 8px; margin-top: 12px; }
+.glance { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin-top: 16px; display: grid; gap: 14px 28px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.glance h3 { margin: 0 0 4px; font-size: 13px; color: var(--muted); font-weight: 600; }
+.glance ul { margin: 0; padding: 0; list-style: none; }
+.glance a { color: var(--accent); text-decoration: none; font-weight: 600; }
+.glance a:hover { text-decoration: underline; }
+.grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 370px), 1fr)); align-items: start; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+.card:target { border-color: var(--accent); }
+.row { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.team { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+.team img, .team .nologo { width: 32px; height: 32px; flex: none; }
+.team .name { flex: 1; font-weight: 600; font-size: 16px; }
+.team .name span { font-weight: 400; font-size: 13px; }
+.team .num { font-variant-numeric: tabular-nums; }
+.score { font-size: 20px; font-weight: 700; }
+.lines { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0; padding: 10px 0; border-block: 1px solid var(--line); }
+.lines b { display: block; font-size: 18px; }
+.chip { display: inline-block; background: var(--chip); border-radius: 6px; padding: 1px 7px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.chip.warn { background: var(--warn-bg); color: var(--warn-text); }
+.chip.good { background: var(--good-bg); color: var(--good-text); }
+.chip.bad { background: var(--bad-bg); color: var(--bad-text); }
+.chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
+.block { margin-top: 10px; }
+.inj { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 10px; }
+.inj h4 { margin: 8px 0 2px; font-size: 13px; }
+.inj h4:first-child { margin-top: 0; }
+.inj ul { list-style: none; margin: 0; padding: 0; }
+.inj li { padding: 2px 0; font-size: 14px; }
+summary { cursor: pointer; color: var(--accent); font-size: 13px; padding: 3px 0; }
+.lines:has(+ .props) { border-bottom: 0; margin-bottom: 0; padding-bottom: 6px; }
+.props { border-bottom: 1px solid var(--line); padding-bottom: 8px; margin-bottom: 12px; }
+.props table { width: 100%; border-collapse: collapse; font-size: 14px; margin-bottom: 10px; }
+.props caption { text-align: left; font-weight: 600; padding: 6px 0 2px; }
+.props th { text-align: left; font-weight: 400; padding: 3px 0; }
+.props thead th, .props .group th { color: var(--muted); font-size: 12px; border-bottom: 1px solid var(--line); padding-top: 6px; }
+.props td, .props .group th + th { text-align: right; width: 27%; font-variant-numeric: tabular-nums; vertical-align: top; }
+.props td { padding: 3px 0; }
+.props td span { display: block; font-size: 12px; color: var(--muted); }
+footer { margin-top: 32px; border-top: 1px solid var(--line); padding-top: 12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1 id="title">NFL games</h1>
+    <div class="controls">
+      <button id="prev" aria-label="Previous week">←</button>
+      <select id="week" aria-label="Week"></select>
+      <button id="next" aria-label="Next week">→</button>
+      <button id="today" title="Go to today's games, or the next ones coming up">Today</button>
+      <button id="refresh">Refresh</button>
+    </div>
+  </header>
+  <p id="status" class="small muted" role="status">Loading…</p>
+  <div id="errors"></div>
+  <main id="main"></main>
+  <footer class="small muted">
+    Scores, lines and injuries from ESPN's unofficial feed; weather from
+    <a href="https://open-meteo.com/" style="color:inherit">Open-Meteo</a>.
+    Weather covers kickoff through three hours later. Weather flags: wind 15+ mph or gusts 25+ mph,
+    rain or snow chance 50%+, or 25°F and below. Injuries are ESPN's latest status, not the official
+    game report, and leave out healthy scratches. Player props are over/under lines; arrows show the change since they opened.
+  </footer>
+</div>
+<script>
+'use strict';
+/* ---------- Settings ---------- */
+const FLAGS = { wind: 15, gust: 25, precip: 50, cold: 25 };
+const REFRESH_MINUTES = 5;
+const INJURIES_SHOWN = 3;
+
+// Keyed by ESPN venue id: [latitude, longitude, roof].
+// ESPN only reports indoor yes/no, so roof types are kept here.
+const STADIUMS = {
+  3493: [29.951, -90.081, 'dome'],        // Superdome
+  3727: [42.340, -83.046, 'dome'],        // Ford Field
+  5239: [44.974, -93.258, 'dome'],        // U.S. Bank
+  6501: [36.091, -115.184, 'dome'],       // Allegiant
+  3687: [32.748, -97.093, 'retractable'], // AT&T
+  3812: [39.760, -86.164, 'retractable'], // Lucas Oil
+  3891: [29.685, -95.411, 'retractable'], // Reliant
+  3970: [33.528, -112.263, 'retractable'],// State Farm
+  5348: [33.755, -84.401, 'retractable'], // Mercedes-Benz
+  1353: [40.453, -3.688, 'retractable'],  // Bernabeu
+  7065: [33.953, -118.339, 'covered'],    // SoFi: fixed roof, open sides
+  11938: [42.774, -78.792, 'open'],       // Highmark
+  3622: [39.049, -94.484, 'open'],        // Arrowhead
+  3628: [35.226, -80.853, 'open'],        // Bank of America
+  3673: [47.595, -122.332, 'open'],       // Lumen
+  3679: [41.506, -81.700, 'open'],        // Huntington Bank
+  3712: [30.324, -81.637, 'open'],        // EverBank
+  3719: [38.908, -76.864, 'open'],        // Northwest
+  3738: [42.091, -71.264, 'open'],        // Gillette
+  3752: [40.447, -80.016, 'open'],        // Acrisure
+  3798: [44.501, -88.062, 'open'],        // Lambeau
+  3806: [39.901, -75.168, 'open'],        // Lincoln Financial
+  3810: [36.166, -86.771, 'open'],        // Nissan
+  3814: [39.278, -76.623, 'open'],        // M&T Bank
+  3839: [40.813, -74.074, 'open'],        // MetLife
+  3874: [39.095, -84.516, 'open'],        // Paycor
+  3886: [27.976, -82.503, 'open'],        // Raymond James
+  3933: [41.862, -87.617, 'open'],        // Soldier Field
+  3937: [39.744, -105.020, 'open'],       // Empower Field
+  3948: [25.958, -80.239, 'open'],        // Hard Rock
+  4738: [37.403, -121.970, 'open'],       // Levi's
+  11930: [48.219, 11.625, 'open'],        // Munich
+  11931: [-22.912, -43.230, 'open'],      // Maracana
+  1781: [48.924, 2.360, 'open'],          // Stade de France
+  2455: [51.556, -0.280, 'open'],         // Wembley
+  5534: [51.604, -0.066, 'open'],         // Tottenham
+  8219: [19.303, -99.150, 'open'],        // Estadio Banorte
+  9119: [-37.820, 144.983, 'open'],       // Melbourne
+};
+const ROOFS = {
+  dome: 'Dome', retractable: 'Retractable roof', covered: 'Fixed roof, open sides',
+  open: 'Outdoor', indoor: 'Indoor',
+};
+const POSITIONS = ['QB','WR','RB','TE','OT','DE','CB','LB','S','DT','G','C','PK','FB','P'];
+const STATUS_ORDER = ['Out','Doubtful','Questionable','Injured Reserve'];
+
+/* ---------- Data: swap a source here without touching the display ---------- */
+const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/';
+
+async function getJSON(url) {
+  const r = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(10000) });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
+}
+
+async function fetchWeek(sel) {
+  const q = sel ? `?seasontype=${sel.type}&week=${sel.week}&dates=${sel.year}` : '';
+  const d = await getJSON(ESPN + 'scoreboard' + q);
+  const year = d.leagues[0].season.year;
+  const weeks = d.leagues[0].calendar
+    .filter(p => ['1', '2', '3'].includes(String(p.value)))
+    .flatMap(p => (p.entries || []).map(e => ({ type: +p.value, week: +e.value, year,
+      label: (p.value == 1 && !/preseason|hall/i.test(e.label) ? 'Preseason ' : '') + e.label })));
+  return { weeks, current: sel || { type: d.season.type, week: d.week.number, year },
+           games: (d.events || []).map(toGame) };
+}
+
+const lineNum = v => { const n = parseFloat(v); return Number.isFinite(n) ? n : /^(pk|even)/i.test(v || '') ? 0 : null; };
+const signed = n => (n > 0 ? '+' : '') + n;
+
+function toGame(e) {
+  const c = e.competitions[0], v = c.venue || {}, s = STADIUMS[v.id];
+  const side = where => {
+    const x = c.competitors.find(t => t.homeAway === where) || { team: {} };
+    return { id: x.team.id, abbr: x.team.abbreviation || 'TBD', name: x.team.shortDisplayName || x.team.displayName || 'TBD',
+      logo: x.team.logo, logoDark: x.team.logoDark, score: x.score, winner: x.winner,
+      record: (x.records || []).find(r => r.type === 'total')?.summary };
+  };
+  const home = side('home'), away = side('away');
+  const st = c.status || e.status;
+  return { id: e.id, date: new Date(e.date), timeTBD: c.timeValid === false, home, away,
+    state: st.type.state, statusText: st.type.shortDetail, tv: c.broadcast || '',
+    venue: v.fullName, place: v.address ? [v.address.city, v.address.state || v.address.country].filter(Boolean).join(', ') : '',
+    roof: s ? s[2] : v.indoor === true ? 'indoor' : v.indoor === false ? 'open' : null,
+    coords: s ? [s[0], s[1]] : null, neutral: !!c.neutralSite,
+    odds: toOdds((c.odds || []).find(Boolean), home, away) };
+}
+
+function toOdds(o, home, away) {
+  if (!o) return null;
+  const spreadText = n => n === null ? null : n === 0 ? 'Pick’em' : n < 0 ? `${home.abbr} ${n}` : `${away.abbr} ${-n}`;
+  const h = o.pointSpread?.home, t = o.total?.over;
+  const total = x => lineNum(String(x ?? '').replace(/^[ou]/i, ''));
+  const now = lineNum(h?.close?.line) ?? lineNum(o.spread), open = lineNum(h?.open?.line);
+  return { book: o.provider?.name, bookId: o.provider?.id, spread: spreadText(now) || o.details || null, spreadOpen: spreadText(open),
+    move: now !== null && open !== null ? Math.abs(now - open) : 0,
+    total: o.overUnder ?? total(t?.close?.line), totalOpen: total(t?.open?.line),
+    mlHome: o.moneyline?.home?.close?.odds, mlAway: o.moneyline?.away?.close?.odds };
+}
+
+async function fetchInjuries() {
+  const d = await getJSON(ESPN + 'injuries');
+  const out = {};
+  for (const t of d.injuries) {
+    out[t.id] = (t.injuries || [])
+      .filter(i => STATUS_ORDER.includes(i.status) && !/coach|not injury/i.test(i.details?.type || ''))
+      .map(i => ({ name: i.athlete?.displayName || 'Unknown', pos: i.athlete?.position?.abbreviation || '',
+        status: i.status, part: i.details?.type || '', back: i.details?.returnDate || '',
+        updated: i.date, note: i.shortComment || '' }))
+      .sort((a, b) => rank(POSITIONS, a.pos) - rank(POSITIONS, b.pos) || rank(STATUS_ORDER, a.status) - rank(STATUS_ORDER, b.status));
+  }
+  return out;
+}
+const rank = (list, x) => { const i = list.indexOf(x); return i < 0 ? 99 : i; };
+
+async function fetchWeather(games) {
+  const need = games.filter(g => g.state !== 'post' && g.coords && !g.timeTBD && !['dome', 'indoor'].includes(g.roof)
+    && g.date - Date.now() < 15 * 864e5);
+  if (!need.length) return {};
+  const d = await getJSON('https://api.open-meteo.com/v1/forecast?latitude=' + need.map(g => g.coords[0]) +
+    '&longitude=' + need.map(g => g.coords[1]) +
+    '&hourly=temperature_2m,apparent_temperature,precipitation_probability,weather_code,wind_speed_10m,wind_gusts_10m' +
+    '&temperature_unit=fahrenheit&wind_speed_unit=mph&timeformat=unixtime&timezone=GMT&past_days=1&forecast_days=16');
+  const list = Array.isArray(d) ? d : [d], out = {};
+  need.forEach((g, n) => {
+    const h = list[n]?.hourly; if (!h) return;
+    const i = h.time.indexOf(Math.floor(g.date / 36e5) * 3600);
+    if (i < 0 || h.temperature_2m[i] == null) return;
+    const max = k => Math.round(Math.max(...h[k].slice(i, i + 4).map(x => x ?? 0)));
+    const w = { temp: Math.round(h.temperature_2m[i]), feels: Math.round(h.apparent_temperature[i]), sky: sky(h.weather_code[i]),
+      wind: max('wind_speed_10m'), gust: max('wind_gusts_10m'), precip: max('precipitation_probability'), flags: [] };
+    const snow = h.weather_code.slice(i, i + 4).some(c => (c >= 71 && c <= 77) || c === 85 || c === 86);
+    if (w.wind >= FLAGS.wind || w.gust >= FLAGS.gust) w.flags.push(`Wind ${w.wind} mph, gusts ${w.gust}`);
+    if (w.precip >= FLAGS.precip) w.flags.push(`${snow ? 'Snow' : 'Rain'} ${w.precip}%`);
+    if (w.temp <= FLAGS.cold) w.flags.push(`Cold ${w.temp}°F`);
+    // Only open-air games get flagged; for the rest, just note that it's rough outside the roof.
+    if (g.roof !== 'open') { w.roughOutside = w.flags.length > 0; w.flags = []; }
+    out[g.id] = w;
+  });
+  return out;
+}
+const sky = c => c === 0 ? 'Clear' : c === 1 ? 'Mostly clear' : c === 2 ? 'Partly cloudy' : c === 3 ? 'Cloudy' : c <= 48 ? 'Fog'
+  : c <= 57 ? 'Drizzle' : c <= 67 ? 'Rain' : c <= 77 ? 'Snow' : c <= 82 ? 'Showers' : c <= 86 ? 'Snow showers' : 'Thunderstorms';
+
+/* Player props: DraftKings over/under lines by way of ESPN, fetched per game when its section is opened. */
+const ESPN_CORE = 'https://sports.core.api.espn.com/v2/sports/football/leagues/nfl/events/';
+const PROP_TYPES = {
+  'Total Passing Yards': 'passYds', 'Total Passing Touchdowns': 'passTD', 'Total Rushing Yards': 'rushYds',
+  'Total Receiving Yards': 'recYds', 'Total Receptions': 'catches',
+};
+const rosters = new Map();
+function fetchRoster(teamId) {
+  if (!rosters.has(teamId)) {
+    const p = getJSON(`${ESPN}teams/${teamId}/roster`).then(d =>
+      new Map(d.athletes.flatMap(group => group.items).map(a => [String(a.id), a.displayName])));
+    p.catch(() => rosters.delete(teamId));
+    rosters.set(teamId, p);
+  }
+  return rosters.get(teamId);
+}
+
+// Returns [{ name, teamId, passYds: { now, open }, ... }], or [] when nothing is posted.
+async function fetchProps(g) {
+  const url = `${ESPN_CORE}${g.id}/competitions/${g.id}/odds/${g.odds?.bookId || 100}/propBets?limit=1000&page=`;
+  let first;
+  try { first = await getJSON(url + 1); }
+  catch (e) { if (e.message === 'HTTP 404') return []; throw e; }
+  const more = await Promise.all(Array.from({ length: Math.max(0, (first.pageCount || 1) - 1) }, (_, i) => getJSON(url + (i + 2))));
+  const players = new Map();
+  for (const p of [first, ...more].flatMap(d => d.items || [])) {
+    const key = PROP_TYPES[(p.type?.name || '').replace(/ \(.*/, '')];
+    const ref = p.athlete?.$ref, id = /athletes\/(\d+)/.exec(ref || '')?.[1], now = p.current?.target?.value;
+    if (!key || !id || now == null) continue;
+    if (!players.has(id)) players.set(id, { id, ref });
+    players.get(id)[key] = { now, open: p.open?.target?.value ?? null }; // over and under repeat the same number
+  }
+  if (!players.size) return [];
+  const teams = [g.away.id, g.home.id], lists = await Promise.all(teams.map(fetchRoster));
+  await Promise.all([...players.values()].map(async p => {
+    const at = lists.findIndex(l => l.has(p.id));
+    if (at >= 0) { p.name = lists[at].get(p.id); p.teamId = teams[at]; return; }
+    try { // not on either roster page, so look the player up directly
+      const a = await getJSON(p.ref.replace(/^http:/, 'https:'));
+      p.name = a.displayName; p.teamId = /teams\/(\d+)/.exec(a.team?.$ref || '')?.[1];
+    } catch { /* leave this one player out */ }
+  }));
+  return [...players.values()].filter(p => p.name && teams.includes(p.teamId));
+}
+
+/* ---------- Display ---------- */
+const $ = id => document.getElementById(id);
+function el(tag, attrs, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) if (v != null && v !== false) n.setAttribute(k, v);
+  n.append(...kids.flat().filter(k => k != null && k !== false && k !== ''));
+  return n;
+}
+const chip = (text, kind) => el('span', { class: 'chip ' + (kind || '') }, text);
+const dayOf = d => d.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
+const timeOf = d => d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+// ESPN dates TBD games and return dates by US Eastern calendar day.
+const easternDay = d => d.toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+const shortDate = s => new Date(s.length === 10 ? s + 'T12:00' : s).toLocaleDateString([], { month: 'short', day: 'numeric' });
+const mayReturn = (p, g) => p.status !== 'Questionable' && p.back && p.back <= easternDay(g.date);
+const dark = matchMedia('(prefers-color-scheme: dark)');
+
+function teamRow(t, g, ml) {
+  const src = dark.matches ? t.logoDark || t.logo : t.logo;
+  return el('div', { class: 'team' },
+    src ? el('img', { src, alt: '' }) : el('span', { class: 'nologo' }),
+    el('div', { class: 'name' }, t.name, ' ', t.record && el('span', { class: 'muted' }, t.record)),
+    g.state === 'pre' ? ml && el('span', { class: 'num muted', title: 'Moneyline' }, ml)
+      : el('span', { class: 'num score' + (g.state === 'post' && !t.winner ? ' muted' : '') }, t.score));
+}
+
+function injuryLine(p, g) {
+  const back = mayReturn(p, g);
+  return el('li', { title: `${p.note} (updated ${shortDate(p.updated)})` },
+    chip(p.status === 'Injured Reserve' ? 'IR' : p.status, p.status === 'Questionable' || back ? 'warn' : 'bad'),
+    ` ${p.pos} ${p.name}`,
+    el('span', { class: 'muted small' }, [p.part && ` · ${p.part}`, back && ' · may return']));
+}
+
+function injuryTeam(t, g, injuries) {
+  if (t.abbr === 'TBD') return [];
+  const list = injuries[t.id] || [];
+  const top = list.filter(p => p.status !== 'Injured Reserve' || p.pos === 'QB').slice(0, INJURIES_SHOWN);
+  const rest = list.filter(p => !top.includes(p));
+  const key = `${g.id}-${t.id}`;
+  let more = null;
+  if (rest.length) {
+    more = el('details', { open: openLists.has(key) ? '' : null }, el('summary', {}, `${rest.length} more`),
+      el('ul', {}, rest.map(p => injuryLine(p, g))));
+    more.addEventListener('toggle', () => more.open ? openLists.add(key) : openLists.delete(key));
+  }
+  return [el('h4', {}, t.name), list.length ? el('ul', {}, top.map(p => injuryLine(p, g))) : el('div', { class: 'small muted' }, 'None listed'), more];
+}
+const openLists = new Set();
+
+function weatherBlock(g, weather) {
+  if (['dome', 'indoor'].includes(g.roof)) return el('div', { class: 'block' }, chip('✓ Indoors, no weather impact', 'good'));
+  const w = weather?.[g.id];
+  if (!w) return el('div', { class: 'block muted' }, weather ? (g.timeTBD ? 'Forecast once kickoff is set' : 'Forecast not available yet') : 'Weather unavailable');
+  const outside = g.roof !== 'open';
+  return el('div', { class: 'block' },
+    `${outside ? 'Outside: ' : ''}${w.temp}°F, ${w.sky.toLowerCase()}`,
+    el('div', { class: 'small muted' }, `Feels ${w.feels}°F · wind ${w.wind} mph, gusts ${w.gust} · ${w.precip}% precip`),
+    el('div', { class: 'chips' }, w.flags.length ? w.flags.map(f => chip('⚠ ' + f, 'warn'))
+      : w.roughOutside ? chip('Rough outside, but the stadium has a roof') : chip('✓ No weather concerns', 'good')));
+}
+
+function propsTable(t, players) {
+  const cell = v => el('td', {}, v ? String(v.now) : '—',
+    v && v.open !== null && v.open !== v.now && el('span', {}, `${v.now > v.open ? '▲' : '▼'} from ${v.open}`));
+  const group = (title, heads, keys) => {
+    const rows = players.filter(p => p.teamId === t.id && keys.some(k => p[k]))
+      .sort((a, b) => (b[keys[0]]?.now ?? -1) - (a[keys[0]]?.now ?? -1));
+    return rows.length ? el('tbody', {},
+      el('tr', { class: 'group' }, el('th', { scope: 'col' }, title), [0, 1].map(i => el('th', { scope: 'col' }, heads[i]))),
+      rows.map(p => el('tr', {}, el('th', { scope: 'row' }, p.name), [0, 1].map(i => keys[i] ? cell(p[keys[i]]) : el('td'))))) : null;
+  };
+  const groups = [group('Passing', ['Yards', 'TDs'], ['passYds', 'passTD']), group('Rushing', ['Yards'], ['rushYds']),
+    group('Receiving', ['Yards', 'Catches'], ['recYds', 'catches'])].filter(Boolean);
+  return groups.length ? el('table', {}, el('caption', {}, t.name), groups) : null;
+}
+
+const propsCache = new Map(), openProps = new Set();
+async function showProps(g, body) {
+  const c = propsCache.get(g.id) || {};
+  propsCache.set(g.id, c);
+  const draw = error => body.replaceChildren(...[
+    error && el('p', { class: 'small muted' }, `Player props didn't load (${error.message}). Close and reopen this section to retry.`),
+    c.data && !c.data.length && el('p', { class: 'small muted' }, 'No player yardage lines posted yet.'),
+    c.data && propsTable(g.away, c.data), c.data && propsTable(g.home, c.data),
+    !c.data && !error && el('p', { class: 'small muted' }, 'Loading…')].filter(Boolean));
+  draw();
+  if (c.from !== state) { c.from = state; c.request = fetchProps(g); } // once per page refresh
+  const request = c.request;
+  try {
+    const data = await request;
+    if (request === c.request) c.data = data;
+    draw();
+  } catch (e) {
+    console.error(e);
+    if (request === c.request) c.from = null;
+    draw(e);
+  }
+}
+
+function propsSection(g) {
+  const body = el('div', {});
+  const box = el('details', { class: 'props', open: openProps.has(g.id) ? '' : null }, el('summary', {}, 'Player props'), body);
+  // Browsers also fire "toggle" when a section is created open, which reloads it after a refresh.
+  box.addEventListener('toggle', () => {
+    if (box.open) { openProps.add(g.id); showProps(g, body); } else openProps.delete(g.id);
+  });
+  return box;
+}
+
+function card(g, { weather, injuries }) {
+  const when = g.state === 'pre' ? (g.timeTBD ? 'Time TBD' : timeOf(g.date)) : g.statusText;
+  const o = g.odds;
+  return el('article', { class: 'card', id: 'g' + g.id, 'aria-label': `${g.away.name} at ${g.home.name}` },
+    el('div', { class: 'row small' }, el('strong', {}, when), el('span', { class: 'muted' }, g.tv)),
+    teamRow(g.away, g, o?.mlAway), teamRow(g.home, g, o?.mlHome),
+    g.state !== 'post' && el('div', { class: 'lines' },
+      el('div', {}, el('span', { class: 'small muted' }, 'Spread'), el('b', {}, o?.spread || '—'),
+        o?.spreadOpen && el('span', { class: 'small muted' }, o.spreadOpen === o.spread ? 'Unchanged from open' : 'Opened ' + o.spreadOpen)),
+      el('div', {}, el('span', { class: 'small muted' }, 'Over/under'), el('b', {}, o?.total ?? '—'),
+        o?.totalOpen != null && el('span', { class: 'small muted' }, o.totalOpen === o.total ? 'Unchanged from open' : 'Opened ' + o.totalOpen))),
+    g.state === 'pre' && g.home.abbr !== 'TBD' && propsSection(g),
+    el('div', { class: 'block row' },
+      el('span', {}, g.venue || 'Venue TBD', el('span', { class: 'muted' }, g.place && ` · ${g.place}`, g.neutral && ' · neutral site')),
+      g.roof && chip(ROOFS[g.roof])),
+    g.state !== 'post' && weatherBlock(g, weather),
+    g.state !== 'post' && g.home.abbr !== 'TBD' && el('div', { class: 'inj' }, injuries
+      ? [injuryTeam(g.away, g, injuries), injuryTeam(g.home, g, injuries)].flat()
+      : el('span', { class: 'muted' }, 'Injuries unavailable')));
+}
+
+function glance(games, { weather, injuries }) {
+  const link = g => el('a', { href: '#g' + g.id }, `${g.away.abbr} @ ${g.home.abbr}`);
+  const box = (title, items, none) => el('div', {}, el('h3', {}, title),
+    items.length ? el('ul', {}, items) : el('span', { class: 'muted' }, none));
+  const wx = games.filter(g => weather?.[g.id]?.flags.length).map(g => el('li', {}, link(g), ' ' + weather[g.id].flags.join(', ')));
+  const qbs = games.flatMap(g => [g.away, g.home].flatMap(t => (injuries?.[t.id] || []).filter(p => p.pos === 'QB')
+    .map(p => el('li', {}, link(g), ` ${p.name} (${t.abbr}), ${p.status === 'Injured Reserve' ? 'IR' : p.status.toLowerCase()}`, mayReturn(p, g) && ', may return'))));
+  const moves = games.filter(g => g.state === 'pre' && g.odds?.move >= 2).sort((a, b) => b.odds.move - a.odds.move).slice(0, 5)
+    .map(g => el('li', {}, link(g), ` ${g.odds.spreadOpen} → ${g.odds.spread}`));
+  return el('section', { class: 'glance', 'aria-label': 'At a glance' },
+    box('Weather to watch', wx, games.every(g => ['dome', 'indoor'].includes(g.roof)) ? 'Indoor games only' : !weather ? 'Weather unavailable' : Object.keys(weather).length ? 'No flags' : 'No outdoor forecasts yet'),
+    box('Quarterback injuries', qbs, !injuries ? 'Injuries unavailable' : games.every(g => g.home.abbr === 'TBD') ? 'Teams not set' : 'None listed'),
+    box('Biggest spread moves', moves, games.some(g => g.odds) ? 'None of 2+ points' : 'No lines yet'));
+}
+
+let state = null, weeks = [], loadId = 0;
+
+function render() {
+  const { games, extra, current } = state;
+  const label = weeks.find(w => same(w, current))?.label || 'NFL';
+  $('title').textContent = `NFL ${label}`;
+  document.title = `NFL ${label}`;
+  $('week').replaceChildren(...weeks.map(w => el('option', { value: `${w.type}-${w.week}` }, w.label)));
+  $('week').value = `${current.type}-${current.week}`;
+  const at = weeks.findIndex(w => same(w, current));
+  $('prev').disabled = at <= 0; $('next').disabled = at < 0 || at >= weeks.length - 1;
+
+  const days = groupByDay(games);
+  const sections = [];
+  const active = games.filter(g => g.state !== 'post').sort((a, b) => a.date - b.date);
+  if (active.length) sections.push(glance(active, extra));
+  if (days.length) {
+    sections.push(
+      el('div', { class: 'tabs', role: 'tablist', 'aria-label': 'Game days' }, days.map((d, i) => {
+        const tab = el('button', { class: 'tab', role: 'tab', id: 'tab' + i, 'aria-controls': 'day' },
+          el('strong', {}, d.name), el('span', { class: 'small muted' }, d.detail));
+        tab.addEventListener('click', () => { pickedDay = d.key; showDay(days); });
+        return tab;
+      })),
+      el('div', { id: 'day', role: 'tabpanel' }));
+  } else sections.push(el('p', { class: 'muted' }, 'No games scheduled for this week.'));
+  const focused = document.activeElement?.closest?.('.tab')?.id;
+  $('main').replaceChildren(...sections);
+  if (days.length) showDay(days);
+  if (focused) $(focused)?.focus();
+}
+
+// One entry per day, in order. Within a day, finished games go last.
+function groupByDay(games) {
+  const days = new Map();
+  for (const g of [...games].sort((a, b) => a.timeTBD - b.timeTBD || a.date - b.date)) {
+    const key = g.timeTBD ? 'TBD' : dayOf(g.date);
+    if (!days.has(key)) days.set(key, { key, games: [], name: g.timeTBD ? 'Day TBD' : g.date.toLocaleDateString([], { weekday: 'long' }),
+      date: g.timeTBD ? '' : g.date.toLocaleDateString([], { month: 'short', day: 'numeric' }) });
+    days.get(key).games.push(g);
+  }
+  return [...days.values()].map(d => {
+    const n = d.games.length, over = d.games.every(g => g.state === 'post'), live = d.games.some(g => g.state === 'in');
+    d.games.sort((a, b) => (a.state === 'post') - (b.state === 'post'));
+    d.over = over;
+    d.detail = [d.date, `${n} game${n === 1 ? '' : 's'}`, live ? 'live' : over && 'final'].filter(Boolean).join(' · ');
+    return d;
+  });
+}
+
+// Shows the day you picked, or else the first day that still has games to play.
+let pickedDay = null;
+function showDay(days) {
+  let at = days.findIndex(d => d.key === pickedDay);
+  if (at < 0) at = Math.max(0, days.findIndex(d => !d.over));
+  document.querySelectorAll('.tab').forEach((t, i) => {
+    t.setAttribute('aria-selected', i === at);
+    t.tabIndex = i === at ? 0 : -1;
+  });
+  $('day').setAttribute('aria-labelledby', 'tab' + at);
+  $('day').replaceChildren(el('div', { class: 'grid' }, days[at].games.map(g => card(g, state.extra))));
+  // In a narrow window, center the selected tab (sideways only, so the page itself doesn't jump).
+  const tab = $('tab' + at), bar = tab.parentElement;
+  bar.scrollLeft += tab.getBoundingClientRect().left - bar.getBoundingClientRect().left - (bar.clientWidth - tab.offsetWidth) / 2;
+}
+
+// Left/right arrows, Home and End move between tabs.
+$('main').addEventListener('keydown', e => {
+  if (!e.target.closest('.tab')) return;
+  const tabs = [...document.querySelectorAll('.tab')], i = tabs.indexOf(e.target.closest('.tab'));
+  const to = { ArrowLeft: (i - 1 + tabs.length) % tabs.length, ArrowRight: (i + 1) % tabs.length, Home: 0, End: tabs.length - 1 }[e.key];
+  if (to === undefined) return;
+  e.preventDefault(); tabs[to].focus(); tabs[to].click();
+});
+// "At a glance" links switch to the right day before jumping to the game.
+$('main').addEventListener('click', e => {
+  const id = e.target.closest('a[href^="#g"]')?.hash.slice(2);
+  if (!id) return;
+  const days = groupByDay(state.games);
+  pickedDay = days.find(d => d.games.some(g => g.id === id)).key;
+  showDay(days);
+});
+const same = (a, b) => a.type === b.type && a.week === b.week;
+
+async function load(sel) {
+  const id = ++loadId;
+  $('status').textContent = 'Loading…';
+  const errors = [];
+  try {
+    let d = await fetchWeek(sel);
+    // Opened with no week chosen: move on once every game this week is final.
+    if (!sel && d.games.length && d.games.every(g => g.state === 'post')) {
+      const next = d.weeks[d.weeks.findIndex(w => same(w, d.current)) + 1];
+      if (next) d = await fetchWeek(next);
+    }
+    const [wx, inj] = await Promise.allSettled([fetchWeather(d.games), fetchInjuries()]);
+    if (id !== loadId) return;
+    if (wx.status === 'rejected') errors.push(`Weather didn't load (${wx.reason.message}).`);
+    if (inj.status === 'rejected') errors.push(`Injuries didn't load (${inj.reason.message}).`);
+    weeks = d.weeks;
+    state = { ...d, extra: { weather: wx.value, injuries: inj.value } };
+    render();
+    const book = d.games.find(g => g.odds?.book)?.odds.book;
+    $('status').textContent = `Updated ${timeOf(new Date())}. Times are in your time zone.${book ? ` Lines from ${book}.` : ''}`;
+  } catch (e) {
+    if (id !== loadId) return;
+    console.error(e);
+    errors.push(`Games didn't load (${e.message}). Check your connection, then press Refresh.`);
+    $('status').textContent = state ? 'Showing the last games loaded.' : '';
+    if (state) render();
+  }
+  $('errors').replaceChildren(...errors.map(t => el('div', { class: 'error' }, t)));
+}
+
+const pick = () => { const [type, week] = $('week').value.split('-').map(Number); load(weeks.find(w => w.type === type && w.week === week)); };
+const step = n => { const w = weeks[weeks.findIndex(x => same(x, state.current)) + n]; if (w) load(w); };
+$('week').addEventListener('change', pick);
+$('prev').addEventListener('click', () => state && step(-1));
+$('next').addEventListener('click', () => state && step(1));
+$('refresh').addEventListener('click', () => load(state?.current));
+// Current week, on today's tab; with no games today, showDay falls back to the next day with games left.
+$('today').addEventListener('click', () => { pickedDay = dayOf(new Date()); load(); });
+dark.addEventListener('change', () => state && render());
+// Lets jumps to a game stop below the pinned header, whose height changes when it wraps.
+new ResizeObserver(() => document.documentElement.style.setProperty('--header-height', $('title').parentElement.offsetHeight + 'px'))
+  .observe($('title').parentElement);
+setInterval(() => { if (!document.hidden && state) load(state.current); }, REFRESH_MINUTES * 60000);
+
+// A bookmark such as index.html?week=2-17 opens that week (2 = regular season, 3 = playoffs).
+const asked = /^([123])-(\d+)$/.exec(new URLSearchParams(location.search).get('week') || '');
+if (asked) fetchWeek().then(d => load({ type: +asked[1], week: +asked[2], year: d.current.year })).catch(() => load());
+else load();
+</script>
+</body>
+</html>
